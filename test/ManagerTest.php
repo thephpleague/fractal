@@ -88,6 +88,13 @@ class ManagerTest extends TestCase
         $this->assertSame(['5', '1'], $params['limit']);
         $this->assertSame(['name'], $params['order']);
         $this->assertSame(['foo', 'foo.bar', 'baz'], $manager->getRequestedIncludes());
+
+        // Params containing a dot, with and without a sub relation
+        $manager->parseIncludes('foo:order(author.name|desc).bar,baz:order(posted.at)');
+
+        $this->assertSame(['author.name', 'desc'], $manager->getIncludeParams('foo')['order']);
+        $this->assertSame(['posted.at'], $manager->getIncludeParams('baz')['order']);
+        $this->assertSame(['foo', 'foo.bar', 'baz'], $manager->getRequestedIncludes());
     }
 
     public function testParseExcludeSelfie()
