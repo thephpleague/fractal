@@ -90,6 +90,38 @@ class ManagerTest extends TestCase
         $this->assertSame(['foo', 'foo.bar', 'baz'], $manager->getRequestedIncludes());
     }
 
+    public function testParseIncludesDeduplicatesLargeListInLinearTime()
+    {
+        $manager = new Manager();
+
+        // A large, distinct include list (as an attacker could supply via the
+        // `include` query parameter). De-duplication must not be O(n^2).
+        $count = 80000;
+        $includes = [];
+        for ($i = 0; $i < $count; $i++) {
+            $includes[] = 'r' . $i;
+        }
+
+        $start = microtime(true);
+        $manager->parseIncludes($includes);
+        $elapsed = microtime(true) - $start;
+
+        $this->assertCount($count, $manager->getRequestedIncludes());
+
+        // With the previous in_array() based de-duplication this takes many
+        // seconds (quadratic); the hash-set based de-duplication keeps it well
+        // under a second. A generous bound still catches a quadratic regression.
+        $this->assertLessThan(
+            5.0,
+            $elapsed,
+            'parseIncludes() should scale linearly in the number of includes',
+        );
+
+        // Duplicates are still collapsed to a single entry, preserving order.
+        $manager->parseIncludes(array_merge($includes, $includes));
+        $this->assertCount($count, $manager->getRequestedIncludes());
+    }
+
     public function testParseExcludeSelfie()
     {
         $manager = new Manager();
