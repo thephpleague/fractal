@@ -116,6 +116,11 @@ class Manager
         $this->requestedIncludes = $this->includeParams = [];
         $subRelations = '';
 
+        // Track already-seen includes in a hash set so de-duplication stays O(1)
+        // per include instead of a linear in_array() scan (which makes parsing a
+        // large, attacker-controlled include list O(n^2)).
+        $seenIncludes = [];
+
         if (is_string($includes)) {
             $includes = explode(',', $includes);
         }
@@ -134,9 +139,10 @@ class Manager
             // Trim it down to a cool level of recursion
             $includeName = $this->trimToAcceptableRecursionLevel($includeName);
 
-            if (in_array($includeName, $this->requestedIncludes)) {
+            if (isset($seenIncludes[$includeName])) {
                 continue;
             }
+            $seenIncludes[$includeName] = true;
             $this->requestedIncludes[] = $includeName;
 
             // No Params? Bored
@@ -218,6 +224,7 @@ class Manager
     public function parseExcludes($excludes): self
     {
         $this->requestedExcludes = [];
+        $seenExcludes = [];
 
         if (is_string($excludes)) {
             $excludes = explode(',', $excludes);
@@ -232,10 +239,11 @@ class Manager
         foreach ($excludes as $excludeName) {
             $excludeName = $this->trimToAcceptableRecursionLevel($excludeName);
 
-            if (in_array($excludeName, $this->requestedExcludes)) {
+            if (isset($seenExcludes[$excludeName])) {
                 continue;
             }
 
+            $seenExcludes[$excludeName] = true;
             $this->requestedExcludes[] = $excludeName;
         }
 
